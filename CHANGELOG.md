@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.24.3]
+
+- [`1c23131`](https://www.github.com/tauri-apps/tray-icon/commit/1c23131c96ebce1703d5dee17c483cfdc892999b) ([#352](https://www.github.com/tauri-apps/tray-icon/pull/352) by [@Legend-Master](https://www.github.com/tauri-apps/tray-icon/../../Legend-Master)) On macOS, updated `objc2-*` dependencies to 0.3.2
+
 ## \[0.24.2]
 
 - [`962c9be`](https://www.github.com/tauri-apps/tray-icon/commit/962c9be6fcc6f82782abe86e9a3a86427ba7bbb8) ([#337](https://www.github.com/tauri-apps/tray-icon/pull/337) by [@Legend-Master](https://www.github.com/tauri-apps/tray-icon/../../Legend-Master)) Migrated to use `NIS_HIDDEN` to change visible states on Windows
