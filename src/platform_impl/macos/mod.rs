@@ -5,6 +5,7 @@
 mod icon;
 use std::cell::{Cell, RefCell};
 
+use dispatch2::DispatchQueue;
 use objc2::rc::Retained;
 use objc2::{define_class, msg_send, AllocAnyThread, DeclaredClass, Message};
 use objc2_app_kit::{
@@ -99,16 +100,24 @@ impl TrayIcon {
     }
 
     fn remove(&mut self) {
-        if let (Some(ns_status_item), Some(tray_target)) = (&self.ns_status_item, &self.tray_target)
-        {
-            unsafe {
-                NSStatusBar::systemStatusBar().removeStatusItem(ns_status_item);
-                tray_target.removeFromSuperview();
-            }
+        let ns_status_item = self.ns_status_item.take();
+        let tray_target = self.tray_target.take();
+        if ns_status_item.is_none() && tray_target.is_none() {
+            return;
         }
 
-        self.ns_status_item = None;
-        self.tray_target = None;
+        if MainThreadMarker::new().is_some() {
+            unsafe { remove_status_item(ns_status_item.as_deref(), tray_target.as_deref()) };
+            return;
+        }
+
+        let teardown = MainThreadTeardown {
+            ns_status_item,
+            tray_target,
+        };
+        DispatchQueue::main().exec_async(move || {
+            unsafe { teardown.run() };
+        });
     }
 
     pub fn set_icon(&mut self, icon: Option<Icon>) -> crate::Result<()> {
@@ -260,6 +269,39 @@ impl TrayIcon {
 impl Drop for TrayIcon {
     fn drop(&mut self) {
         self.remove()
+    }
+}
+
+struct MainThreadTeardown {
+    ns_status_item: Option<Retained<NSStatusItem>>,
+    tray_target: Option<Retained<TrayTarget>>,
+}
+
+// SAFETY: this value is moved directly into the main dispatch queue. AppKit handles are only
+// accessed and released by MainThreadTeardown::run on that queue.
+unsafe impl Send for MainThreadTeardown {}
+
+impl MainThreadTeardown {
+    /// # Safety
+    /// Must be called on the main thread.
+    unsafe fn run(self) {
+        unsafe { remove_status_item(self.ns_status_item.as_deref(), self.tray_target.as_deref()) };
+    }
+}
+
+/// # Safety
+/// Must be called on the main thread.
+unsafe fn remove_status_item(
+    ns_status_item: Option<&NSStatusItem>,
+    tray_target: Option<&TrayTarget>,
+) {
+    unsafe {
+        if let Some(ns_status_item) = ns_status_item {
+            NSStatusBar::systemStatusBar().removeStatusItem(ns_status_item);
+        }
+        if let Some(tray_target) = tray_target {
+            tray_target.removeFromSuperview();
+        }
     }
 }
 
